@@ -3,7 +3,7 @@
 **Test timeout recovery, duplicate-payment safeguards and fail-closed fulfillment logic in x402 services using USDC on Base.**
 
 Brand: DSH DIGITAL SOLUTIONS HORIZON  
-Version: 0.3.1  
+Version: 0.3.2  
 Node.js: 20+  
 Runtime dependencies: none  
 License: MIT
@@ -20,7 +20,7 @@ A facilitator timeout during settlement does not prove that settlement failed. T
 - Fail-closed fulfillment guard.
 - x402 `PAYMENT-REQUIRED` header decoder and structural challenge checks.
 - Unpaid endpoint checker (one GET request; no payment attempt).
-- 30 deterministic automated tests.
+- 34 deterministic automated tests.
 - GitHub Actions workflow and production test checklist.
 
 ## Quick start
@@ -54,5 +54,5 @@ Verify current details against official sources before production use.
 
 The included tests are local deterministic unit tests. No real facilitator, wallet, Base mainnet transaction, live merchant deployment or customer environment has been tested.
 
-## Offline simulation lab (v0.3.1)
-See [`docs/SIMULATION-LAB.md`](docs/SIMULATION-LAB.md) for runnable failure scenarios, idempotency examples and production limitations. Run `npm test` to execute the full offline suite. Run `node examples/simulate-payment-failure.js` to see the offline recovery flow.
+## Offline simulation lab (v0.3.2)
+See [`docs/SIMULATION-LAB.md`](docs/SIMULATION-LAB.md) and [`docs/REFERENCE-LINKS.md`](docs/REFERENCE-LINKS.md) for runnable failure scenarios, protocol references and production limitations. Run `npm test` to execute the full offline suite. Run `node examples/simulate-payment-failure.js` to see the offline recovery flow.

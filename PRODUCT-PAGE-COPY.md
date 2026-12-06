@@ -18,7 +18,7 @@ Includes:
 - Payment recovery state machine
 - Fail-closed fulfillment guard
 - x402 challenge header checker
-- 30 local automated tests
+- 34 local automated tests
 - Production failure matrix and integration guide
 
 Keywords:

@@ -3,22 +3,24 @@ export class InMemoryIdempotencyStore {
   #records = new Map();
   async claim(key, value) {
     if (!key) throw new Error('idempotency key is required');
-    if (this.#records.has(key)) return { claimed: false, existing: { ...this.#records.get(key) } };
-    const record = { ...value, status: 'CLAIMED' };
+    if (this.#records.has(key)) return { claimed: false, existing: structuredClone(this.#records.get(key)) };
+    const record = structuredClone({ ...value, status: 'CLAIMED' });
     this.#records.set(key, record);
-    return { claimed: true, existing: record };
+    return { claimed: true, existing: structuredClone(record) };
   }
   async update(key, patch) {
     if (!this.#records.has(key)) throw new Error('unknown idempotency key');
     const next = { ...this.#records.get(key), ...patch };
     this.#records.set(key, next);
-    return { ...next };
+    return structuredClone(next);
   }
-  async get(key) { const value = this.#records.get(key); return value ? { ...value } : null; }
+  async get(key) { const value = this.#records.get(key); return value ? structuredClone(value) : null; }
 }
 
 /** Atomically claims an idempotency key before fulfillment. Store must provide atomic claim semantics. */
 export async function fulfillOnce({ store, idempotencyKey, paymentId, settlementState, fulfill }) {
+  if (!store || typeof store.claim !== 'function' || typeof store.update !== 'function') throw new Error('store must implement claim() and update()');
+  if (typeof fulfill !== 'function') throw new Error('fulfill must be a function');
   if (settlementState !== 'CONFIRMED') return { fulfilled: false, reason: 'PAYMENT_NOT_CONFIRMED' };
   const claim = await store.claim(idempotencyKey, { paymentId });
   if (!claim.claimed) return { fulfilled: false, reason: 'DUPLICATE_BLOCKED', existing: claim.existing };
@@ -52,8 +54,10 @@ export class WebhookDeduplicator {
 /** Models an uncertain settlement response; intentionally never assumes timeout means failure. */
 export function simulateSettlement({ phase, transactionHash = null }) {
   if (phase === 'before_broadcast_timeout') return { outcome: 'UNKNOWN', transactionHash: null, mayRetryNewPayment: false };
-  if (phase === 'after_broadcast_timeout') return { outcome: 'PENDING_RECONCILIATION', transactionHash, mayRetryNewPayment: false };
+  if (phase === 'after_broadcast_timeout') return transactionHash
+    ? { outcome: 'PENDING_RECONCILIATION', transactionHash, mayRetryNewPayment: false }
+    : { outcome: 'UNKNOWN', transactionHash: null, mayRetryNewPayment: false };
   if (phase === 'confirmed') return { outcome: 'CONFIRMED', transactionHash, mayRetryNewPayment: false };
-  if (phase === 'definitive_failure') return { outcome: 'FAILED', transactionHash: null, mayRetryNewPayment: true };
+  if (phase === 'definitive_failure') return { outcome: 'FAILED', transactionHash: null, mayRetryNewPayment: false };
   throw new Error(`unsupported simulation phase: ${phase}`);
 }

@@ -22,3 +22,10 @@
 - Added runnable offline walkthrough.
 - Hardened retry delay validation and duplicate-claim return values.
 - Added regression tests for non-finite delays and defensive copies.
+
+## 0.3.2
+- Hardened in-memory adapter cloning to prevent callers mutating stored records through returned objects.
+- Made timeout-without-transaction-hash remain explicitly UNKNOWN.
+- Removed automatic fresh-payment permission from definitive-failure simulation.
+- Added adapter/callback validation and four regression tests.
+- Added official protocol reference links and clarified that the kit complements rather than replaces facilitator implementations.
