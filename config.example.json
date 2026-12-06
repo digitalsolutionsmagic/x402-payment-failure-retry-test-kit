@@ -1,0 +1,6 @@
+{
+  "network": "eip155:8453",
+  "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "policy": "Fail closed: never release a paid resource until settlement is confirmed.",
+  "retry_rule": "Never create a new payment after an ambiguous timeout. Reconcile first; if retry is supported, reuse the identical payload and a durable idempotency key."
+}

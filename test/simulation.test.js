@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { InMemoryIdempotencyStore, fulfillOnce, retrySchedule, WebhookDeduplicator, simulateSettlement } from '../src/simulation.js';
+
+test('timeout before broadcast remains unknown and blocks blind new payment', () => assert.deepEqual(simulateSettlement({ phase: 'before_broadcast_timeout' }), { outcome: 'UNKNOWN', transactionHash: null, mayRetryNewPayment: false }));
+test('timeout after broadcast requires reconciliation', () => { const result = simulateSettlement({ phase: 'after_broadcast_timeout', transactionHash: '0xabc' }); assert.equal(result.outcome, 'PENDING_RECONCILIATION'); assert.equal(result.mayRetryNewPayment, false); });
+test('definitive failure is distinct from timeout', () => assert.equal(simulateSettlement({ phase: 'definitive_failure' }).outcome, 'FAILED'));
+test('unconfirmed payment cannot fulfill', async () => { let calls = 0; const result = await fulfillOnce({ store: new InMemoryIdempotencyStore(), idempotencyKey: 'k', paymentId: 'p', settlementState: 'UNKNOWN', fulfill: async () => calls++ }); assert.equal(result.fulfilled, false); assert.equal(calls, 0); });
+test('same idempotency key blocks duplicate fulfillment', async () => { const store = new InMemoryIdempotencyStore(); let calls = 0; const args = { store, idempotencyKey: 'order-1', paymentId: 'p1', settlementState: 'CONFIRMED', fulfill: async () => ++calls }; assert.equal((await fulfillOnce(args)).fulfilled, true); const duplicate = await fulfillOnce(args); assert.equal(duplicate.reason, 'DUPLICATE_BLOCKED'); assert.equal(calls, 1); });
+test('concurrent claims allow only one fulfillment in this in-memory process', async () => { const store = new InMemoryIdempotencyStore(); let calls = 0; const args = { store, idempotencyKey: 'concurrent', paymentId: 'p', settlementState: 'CONFIRMED', fulfill: async () => { calls++; await Promise.resolve(); } }; const results = await Promise.all([fulfillOnce(args), fulfillOnce(args), fulfillOnce(args)]); assert.equal(results.filter(x => x.fulfilled).length, 1); assert.equal(calls, 1); });
+test('retry schedule is capped exponential backoff', () => assert.deepEqual(retrySchedule({ maxAttempts: 5, baseDelayMs: 200, maxDelayMs: 700 }), [200, 400, 700, 700, 700]));
+test('webhook duplicate is rejected', () => { const d = new WebhookDeduplicator(); assert.equal(d.accept('evt-1'), true); assert.equal(d.accept('evt-1'), false); });
+test('webhook events with different ids are accepted', () => { const d = new WebhookDeduplicator(); assert.equal(d.accept('evt-1'), true); assert.equal(d.accept('evt-2'), true); });
+test('idempotency store rejects missing keys', async () => assert.rejects(() => new InMemoryIdempotencyStore().claim('', {}), /required/));
+test('retry schedule rejects invalid attempt count', () => assert.throws(() => retrySchedule({ maxAttempts: 0 }), /positive integer/));
+test('retry schedule rejects negative delays', () => assert.throws(() => retrySchedule({ baseDelayMs: -1 }), /negative/));
+test('unknown simulation phase is rejected', () => assert.throws(() => simulateSettlement({ phase: 'maybe' }), /unsupported/));
+test('store update requires prior claim', async () => assert.rejects(() => new InMemoryIdempotencyStore().update('missing', {}), /unknown/));
+test('retry schedule rejects non-finite delays', () => { assert.throws(() => retrySchedule({ baseDelayMs: Number.NaN }), /finite/); assert.throws(() => retrySchedule({ maxDelayMs: Infinity }), /finite/); });
+test('duplicate claim returns a defensive copy', async () => { const store = new InMemoryIdempotencyStore(); await store.claim('safe-copy', { status: 'CLAIMED' }); const duplicate = await store.claim('safe-copy', {}); duplicate.existing.status = 'TAMPERED'; assert.equal((await store.get('safe-copy')).status, 'CLAIMED'); });

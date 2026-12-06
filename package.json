@@ -1,0 +1,9 @@
+{
+  "name": "x402-payment-failure-recovery-test-kit",
+  "version": "0.3.1",
+  "description": "Test x402 payment timeout, retry, idempotency and fail-closed recovery logic for Base USDC services.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test", "check": "node src/check-endpoint.js" },
+  "license": "MIT"
+}
